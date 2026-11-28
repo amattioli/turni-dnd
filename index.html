@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Turni D&amp;D 3.5</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="lib/Sortable.min.js"></script>
+<script src="js/dice.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/app.js"></script>
+<script defer src="lib/alpine.min.js"></script>
+</head>
+<body x-data="app" x-cloak>
+
+<header>
+  <h1>Turni</h1>
+  <nav>
+    <button :class="{on:tab==='tracker'}" @click="tab='tracker'">Combattimento</button>
+    <button :class="{on:tab==='rubrica'}" @click="tab='rubrica'">Rubrica</button>
+    <button :class="{on:tab==='dati'}" @click="tab='dati'">Dati</button>
+  </nav>
+</header>
+
+<main>
+
+<!-- COMBATTIMENTO -->
+<section x-show="tab==='tracker'">
+  <template x-if="!s.incontro">
+    <div class="vuoto">
+      <p>Nessun combattimento in corso.</p>
+      <button class="primario" @click="nuovoCombattimento()">Nuovo combattimento</button>
+      <p class="muto" x-show="!s.rubrica.length">La Rubrica è vuota: aggiungi prima i personaggi.</p>
+      <p class="muto" x-show="s.rubrica.length">Parteciperanno i personaggi segnati come presenti nella Rubrica.</p>
+    </div>
+  </template>
+
+  <template x-if="s.incontro">
+    <div>
+      <p class="muto" x-show="!ordine.length">Nessuno ha ancora l’iniziativa. Inserisci i totali dei giocatori qui sotto e aggiungi i mostri.</p>
+
+      <ul class="lista" x-init="initSort($el)">
+        <template x-for="c in ordine" :key="c.id">
+          <li class="riga" :class="{corrente: c.id===s.incontro.corrente, fuori: c.stato==='fuori'}" :style="'--col:'+c.colore" :data-id="c.id">
+            <span class="grip" aria-label="Trascina per riordinare">⠿</span>
+            <span class="ini">
+              <b x-text="c.ini.totale"></b>
+              <small class="sp" x-show="c.ini.spareggio != null" x-text="'spareggio ' + c.ini.spareggio"></small>
+            </span>
+            <div class="nome">
+              <strong x-text="c.nome"></strong>
+              <small x-text="sottotitolo(c)"></small>
+            </div>
+            <span class="badge" x-show="c.pronto">Pronto</span>
+            <span class="badge fuori-b" x-show="c.stato==='fuori'">Fuori</span>
+            <button class="piu" @click="aperto = aperto===c.id ? null : c.id" aria-label="Azioni">⋯</button>
+            <div class="pareggio" x-show="irrisolto(c)">
+              <span>Pari con <b x-text="pariCon(c)"></b>: inserisci il tiro di spareggio<span x-show="c.ini.spareggio != null"> (diverso da quello attuale)</span></span>
+              <input type="number" inputmode="numeric" placeholder="Tiro" x-model="bozzaSp[c.id]" @keydown.enter="confermaSpareggio(c)" aria-label="Tiro di spareggio">
+              <button class="primario" @click="confermaSpareggio(c)">Conferma</button>
+            </div>
+            <div class="azioni" x-show="aperto===c.id">
+              <button x-show="c.id===s.incontro.corrente && c.stato==='attivo'" @click="ritarda()">Ritarda</button>
+              <button x-show="c.stato==='attivo'" @click="c.pronto ? svolgiAzione(c) : (c.pronto = true)" x-text="c.pronto ? 'Azione svolta' : 'Prepara azione'"></button>
+              <button x-show="c.stato==='attivo'" @click="c.stato='fuori'">Fuori combattimento</button>
+              <button x-show="c.stato==='fuori'" @click="c.stato='attivo'">Rientra</button>
+              <button class="pericolo" @click="rimuovi(c)">Rimuovi</button>
+            </div>
+          </li>
+        </template>
+      </ul>
+
+      <div x-show="attesa.length">
+        <h2>Non ancora in combattimento</h2>
+        <ul class="lista attesa">
+          <template x-for="c in attesa" :key="c.id">
+            <li class="riga" :style="'--col:'+c.colore">
+              <div class="nome">
+                <strong x-text="c.nome"></strong>
+                <small x-text="c.giocatore || 'mod ' + fmt(c.mod)"></small>
+              </div>
+              <input type="number" inputmode="numeric" :placeholder="(c.tipo === 'pg' && s.opzioni.pgSommaMod) ? 'Tiro' : 'Totale'" x-model="bozza[c.id]" @keydown.enter="entra(c)" aria-label="Totale iniziativa">
+              <button class="primario" @click="entra(c)">Conferma</button>
+              <button class="piu" @click="rimuovi(c)" aria-label="Rimuovi">✕</button>
+            </li>
+          </template>
+        </ul>
+      </div>
+
+      <details class="add">
+        <summary>Aggiungi mostri o PNG</summary>
+        <div class="form">
+          <label>Nome <input type="text" x-model="nuovo.nome" placeholder="Goblin"></label>
+          <div class="due">
+            <label>Quantità <input type="number" inputmode="numeric" min="1" max="20" x-model.number="nuovo.qta"></label>
+            <label>Tipo
+              <select x-model="nuovo.tipo"><option value="mostro">Mostro</option><option value="png">PNG</option></select>
+            </label>
+          </div>
+          <label>Modificatore di iniziativa
+            <span class="stepper"><button type="button" @click="nuovo.mod--">−</button><input type="number" x-model.number="nuovo.mod"><button type="button" @click="nuovo.mod++">+</button></span>
+          </label>
+          <label>Totale d’iniziativa (se vuoto, lo confermi dopo)
+            <input type="number" inputmode="numeric" x-model="nuovo.totale">
+          </label>
+          <label class="check"><input type="checkbox" x-model="nuovo.gruppo"> Stesso totale per tutto il gruppo (se no, ognuno ha il suo e va in spareggio a parità)</label>
+          <button class="primario" @click="aggiungi()">Aggiungi</button>
+        </div>
+      </details>
+
+      <button class="termina" @click="termina()">Termina combattimento</button>
+    </div>
+  </template>
+</section>
+
+<!-- RUBRICA -->
+<section x-show="tab==='rubrica'">
+  <ul class="lista">
+    <template x-for="p in s.rubrica" :key="p.id">
+      <li class="riga" :style="'--col:'+p.colore">
+        <div class="nome">
+          <strong x-text="p.nome"></strong>
+          <small x-text="(p.giocatore ? p.giocatore + ', ' : '') + 'mod ' + fmt(p.mod)"></small>
+        </div>
+        <label class="check"><input type="checkbox" x-model="p.presente"> Presente</label>
+        <button @click="modifica(p)">Modifica</button>
+        <button class="pericolo" @click="eliminaPg(p)">Elimina</button>
+      </li>
+    </template>
+  </ul>
+  <p class="muto" x-show="!s.rubrica.length">Nessun personaggio. Compila il modulo per aggiungere il primo.</p>
+
+  <div class="form" x-show="rf">
+    <h2 x-text="rf && rf.id ? 'Modifica personaggio' : 'Nuovo personaggio'"></h2>
+    <label>Nome del personaggio <input type="text" x-model="rf.nome"></label>
+    <label>Nome del giocatore <input type="text" x-model="rf.giocatore"></label>
+    <label>Modificatore di iniziativa (tutto incluso)
+      <span class="stepper"><button type="button" @click="rf.mod--">−</button><input type="number" x-model.number="rf.mod"><button type="button" @click="rf.mod++">+</button></span>
+    </label>
+    <div class="colori" role="radiogroup" aria-label="Colore">
+      <template x-for="col in colori" :key="col">
+        <button type="button" class="sw" :class="{on: rf.colore===col}" :style="'background:'+col" @click="rf.colore=col" :aria-label="col"></button>
+      </template>
+    </div>
+    <label>Note <textarea rows="2" x-model="rf.note"></textarea></label>
+    <div class="due">
+      <button class="primario" @click="salvaPg()">Salva</button>
+      <button x-show="rf && rf.id" @click="nuovoPg()">Annulla</button>
+    </div>
+  </div>
+</section>
+
+<!-- DATI -->
+<section x-show="tab==='dati'">
+  <div class="form">
+    <h2>Impostazioni</h2>
+    <label class="check"><input type="checkbox" x-model="s.opzioni.prontoSposta"> Azione preparata: quando viene svolta, sposta il soggetto subito prima di chi sta agendo</label>
+    <p class="muto">Se disattivata, il soggetto mantiene la sua posizione nell’ordine.</p>
+    <label class="check"><input type="checkbox" x-model="s.opzioni.pgSommaMod"> Personaggi giocanti: al valore digitato come iniziativa si somma il modificatore</label>
+    <p class="muto">Se disattivata, il valore digitato è il totale da mostrare. Vale solo per l’iniziativa principale dei PG, non per gli spareggi né per mostri e PNG.</p>
+    <h2>Backup</h2>
+    <p class="muto">Rubrica e combattimento restano salvati in questo browser. Esporta un file per spostarli su un altro dispositivo.</p>
+    <button class="primario" @click="Store.export(s)">Esporta JSON</button>
+    <label>Importa JSON <input type="file" accept="application/json,.json" @change="importa($event)"></label>
+    <p class="errore" x-text="msg" x-show="msg"></p>
+    <h2>Azzera</h2>
+    <button class="pericolo" @click="azzera()">Cancella tutti i dati</button>
+  </div>
+</section>
+
+</main>
+
+<footer class="barra" x-show="tab==='tracker' && s.incontro">
+  <template x-if="s.incontro && !s.incontro.avviato">
+    <button class="primario grande" :disabled="!ordine.some(c=>c.stato==='attivo')" @click="avvia()">Inizia combattimento</button>
+  </template>
+  <template x-if="s.incontro && s.incontro.avviato">
+    <div class="turni">
+      <button @click="precedente()" aria-label="Turno precedente">‹</button>
+      <div class="stato">
+        <span>Round <b x-text="s.incontro.round"></b></span>
+        <strong x-text="corrente ? corrente.nome : 'Nessuno'"></strong>
+      </div>
+      <button class="primario" @click="prossimo()">Successivo ›</button>
+    </div>
+  </template>
+</footer>
+
+</body>
+</html>
