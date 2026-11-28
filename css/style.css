@@ -59,10 +59,17 @@ label input,label select,label textarea{margin-top:4px;color:var(--tx)}
 .sw.on{border-color:var(--tx)}
 .termina{margin-top:28px;width:100%;background:transparent;color:var(--mu)}
 .barra{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--s1);border-top:1px solid var(--s2);z-index:5}
-.turni{max-width:780px;margin:0 auto;display:grid;grid-template-columns:56px 1fr auto;gap:10px;align-items:center}
+.turni{max-width:780px;margin:0 auto;display:grid;grid-template-columns:56px auto 1fr auto;gap:10px;align-items:center}
 .stato{display:flex;flex-direction:column;min-width:0;line-height:1.2}
 .stato span{color:var(--mu);font-size:.85rem}
 .stato strong{font:600 1.15rem var(--serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .turni .primario{min-height:52px;padding:0 20px}
+.round-banner{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:4px 0 16px;padding:12px 16px;background:var(--s1);border-left:6px solid var(--ot);border-radius:10px}
+.rl{font:600 1.1rem var(--serif);color:var(--mu)}
+.rn{font:700 3.4rem/1 var(--serif);color:var(--ot);min-width:1.2ch}
+.rt{font:600 1.15rem var(--serif);flex:1;min-width:140px;text-align:right}
+.rbox{display:flex;flex-direction:column;align-items:center;line-height:1;min-width:52px}
+.rbox span{font-size:.7rem;color:var(--mu);margin-bottom:2px}
+.rbox b{font:700 2rem var(--serif);color:var(--ot)}
 .sortable-ghost{opacity:.4}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

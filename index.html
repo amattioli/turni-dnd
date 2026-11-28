@@ -38,6 +38,11 @@
 
   <template x-if="s.incontro">
     <div>
+      <div class="round-banner" aria-live="polite">
+        <span class="rl">Round</span>
+        <b class="rn" x-text="s.incontro.avviato ? s.incontro.round : '–'"></b>
+        <span class="rt" x-text="s.incontro.avviato ? (corrente ? 'Turno di ' + corrente.nome : '') : 'Combattimento non ancora iniziato'"></span>
+      </div>
       <p class="muto" x-show="!ordine.length">Nessuno ha ancora l’iniziativa. Inserisci i totali dei giocatori qui sotto e aggiungi i mostri.</p>
 
       <ul class="lista" x-init="initSort($el)">
@@ -178,8 +183,9 @@
   <template x-if="s.incontro && s.incontro.avviato">
     <div class="turni">
       <button @click="precedente()" aria-label="Turno precedente">‹</button>
+      <div class="rbox" aria-label="Round corrente"><span>Round</span><b x-text="s.incontro.round"></b></div>
       <div class="stato">
-        <span>Round <b x-text="s.incontro.round"></b></span>
+        <span>Turno di</span>
         <strong x-text="corrente ? corrente.nome : 'Nessuno'"></strong>
       </div>
       <button class="primario" @click="prossimo()">Successivo ›</button>
